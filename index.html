@@ -187,10 +187,23 @@ async function askAI() {
       })
     });
 
-    const data = await response.json();
+    const contentType = response.headers.get("content-type") || "";
+    const data = contentType.includes("application/json")
+      ? await response.json()
+      : {};
 
     if (!response.ok) {
-      throw new Error(data.error || "AI connection failed.");
+      if (data.error) {
+        throw new Error(data.error);
+      }
+
+      if (response.status === 404 || response.status === 501) {
+        throw new Error(
+          "The AI service is not running. Start the app with Vercel and configure GEMINI_API_KEY."
+        );
+      }
+
+      throw new Error(`AI service request failed (HTTP ${response.status}).`);
     }
 
     answerBox.textContent = data.answer ||
@@ -199,10 +212,9 @@ async function askAI() {
   } catch (error) {
     console.error("Nzeruyanga AI error:", error);
 
-    answerBox.textContent =
-      "Sorry, we could not connect to Nzeruyanga AI. " +
-      "Please try again. If the problem continues, " +
-      "check your internet connection or server settings.";
+    answerBox.textContent = error instanceof Error
+      ? error.message
+      : "Sorry, we could not connect to Nzeruyanga AI. Please try again.";
 
   } finally {
     askButton.disabled = false;
